@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Medida Exata</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e8efe9; --surface: #ffffff; --surface-2: #f2f6f2;
+        --text: #14231a; --dim: #4f6055; --border: #cdd9cf;
+        --accent: #14532d; --on-accent: #ffffff; --tape: #f5b301;
+        --measure: #ea580c; --danger: #b91c1c; --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c1a12; --surface: #16241b; --surface-2: #1d2f23;
+          --text: #eef5ef; --dim: #a7b8ab; --border: #2c4234;
+          --accent: #2f9e5f; --on-accent: #06130b; --measure: #fb923c; --danger: #f87171;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--bg); color: var(--text);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        -webkit-tap-highlight-color: transparent;
+      }
+      button, select, input { font: inherit; }
+      button { min-height: 44px; cursor: pointer; }
+      .wrap { max-width: 860px; margin: 0 auto; padding: 10px 12px 28px; }
+
+      /* ---------- tabs ---------- */
+      header.bar { display: flex; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+      nav.tabs {
+        flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 16px; padding: 4px;
+      }
+      nav.tabs button {
+        border: 0; border-radius: 12px; background: transparent; color: var(--dim);
+        font-weight: 700; font-size: 15px; padding: 8px 2px; min-height: 48px;
+      }
+      nav.tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+      .saved-btn {
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        border-radius: 16px; font-weight: 700; padding: 0 14px; font-size: 15px;
+      }
+
+      .hint { font-size: 15px; line-height: 1.45; color: var(--dim); margin: 2px 2px 10px; }
+      .hint strong { color: var(--text); }
+
+      /* ---------- map ---------- */
+      .map-wrap {
+        position: relative; height: min(54dvh, 560px); min-height: 320px;
+        border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
+        background: #dfe8dd; touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      .tiles, .overlay-svg, .markers { position: absolute; inset: 0; }
+      .tiles img { position: absolute; width: 256px; height: 256px; pointer-events: none; }
+      .overlay-svg { pointer-events: none; }
+      .markers { pointer-events: none; }
+      .marker {
+        position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+        border-radius: 50%; background: var(--measure); color: #fff;
+        border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
+      }
+      .marker.last { background: var(--accent); }
+      .me-dot {
+        position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+        background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(37,99,235,.25);
+      }
+      .crosshair {
+        position: absolute; left: 50%; top: 50%; width: 44px; height: 44px;
+        transform: translate(-50%, -50%); pointer-events: none; opacity: .9;
+      }
+      .crosshair::before, .crosshair::after { content: ""; position: absolute; background: var(--measure); }
+      .crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+      .crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+      .crosshair i {
+        position: absolute; left: 50%; top: 50%; width: 14px; height: 14px;
+        border: 2px solid var(--measure); border-radius: 50%; transform: translate(-50%,-50%);
+        background: rgba(255,255,255,.25);
+      }
+      .map-tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; }
+      .map-tools button {
+        width: 48px; height: 48px; min-height: 48px; border-radius: 14px; border: 1px solid rgba(0,0,0,.15);
+        background: rgba(255,255,255,.95); color: #14231a; font-size: 22px; font-weight: 800;
+        display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+      }
+      .attrib {
+        position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: #334155;
+        background: rgba(255,255,255,.75); padding: 1px 6px; border-radius: 6px;
+      }
+      .attrib a { color: #334155; padding: 2px 0; }
+      .gps-badge {
+        position: absolute; left: 10px; top: 10px; background: rgba(20,83,45,.92); color: #fff;
+        font-size: 13px; font-weight: 700; padding: 7px 11px; border-radius: 999px; display: none;
+      }
+      .gps-badge.on { display: block; }
+
+      /* ---------- metrics & controls ---------- */
+      .metrics {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px;
+      }
+      .metric {
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 10px 12px;
+      }
+      .metric .label { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+      .metric .value { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; overflow-wrap: anywhere; }
+      .metric .sub { font-size: 13.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+      .metric.hero { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+      .metric.hero .label, .metric.hero .sub { color: var(--on-accent); opacity: .85; }
+      .metric.hero .value { font-size: 30px; }
+
+      .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .btn {
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        border-radius: 14px; font-weight: 700; font-size: 15.5px; padding: 10px 16px; min-height: 50px;
+      }
+      .btn.primary { background: var(--tape); border-color: var(--tape); color: #231a00; flex: 1 1 180px; font-size: 17px; }
+      .btn.green { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+      .btn.danger { color: var(--danger); }
+      .btn:disabled { opacity: .45; cursor: default; }
+      .btn.recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+      select.btn { appearance: auto; }
+
+      /* ---------- camera ---------- */
+      .field { display: block; margin-bottom: 10px; }
+      .field span { display: block; font-weight: 700; font-size: 14.5px; margin-bottom: 5px; }
+      .field select, .field input {
+        width: 100%; min-height: 50px; border-radius: 12px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text); padding: 10px 12px; font-size: 16px;
+      }
+      .step-box {
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 12px 14px; font-size: 16.5px; font-weight: 600; line-height: 1.45; margin-bottom: 10px;
+      }
+      .step-box .step-n { color: var(--measure); font-weight: 800; }
+      .photo-box {
+        position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
+        background: #111; touch-action: none; user-select: none; -webkit-user-select: none; display: none;
+      }
+      .photo-box.on { display: block; }
+      .photo-inner { position: absolute; inset: 0; transform-origin: center center; }
+      .photo-inner img { width: 100%; height: 100%; display: block; pointer-events: none; }
+      .photo-inner svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .cam-mark {
+        position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+        border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.5); color: #fff;
+        display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px;
+        pointer-events: none;
+      }
+      .cam-mark.ref { background: #2563eb; }
+      .cam-mark.obj { background: var(--measure); }
+      .empty-photo {
+        border: 2px dashed var(--border); border-radius: 18px; padding: 34px 18px; text-align: center;
+        color: var(--dim); font-size: 16px; line-height: 1.5; background: var(--surface-2);
+      }
+
+      /* ---------- A→B ---------- */
+      .big-btn {
+        width: 100%; min-height: 84px; border-radius: 20px; border: 0; font-size: 24px; font-weight: 800;
+        background: var(--tape); color: #231a00; padding: 16px;
+      }
+      .big-btn.green { background: var(--accent); color: var(--on-accent); }
+      .big-btn small { display: block; font-size: 14.5px; font-weight: 600; margin-top: 4px; opacity: .85; }
+      .ab-status { text-align: center; font-size: 16px; color: var(--dim); margin: 10px 4px; line-height: 1.5; }
+      .ab-status strong { color: var(--text); }
+
+      footer.note { margin-top: 22px; font-size: 13.5px; line-height: 1.55; color: var(--dim); text-align: center; }
+
+      /* ---------- toast & modal ---------- */
+      .toast {
+        position: fixed; left: 50%; bottom: calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px); background: #14231a; color: #fff; font-weight: 600; font-size: 15px;
+        padding: 12px 18px; border-radius: 999px; opacity: 0; pointer-events: none; transition: .25s;
+        max-width: min(92vw, 520px); text-align: center; z-index: 60; box-shadow: 0 4px 18px rgba(0,0,0,.3);
+      }
+      .toast.on { opacity: 1; transform: translate(-50%, 0); }
+      .modal-back {
+        position: fixed; inset: 0; background: rgba(6,18,11,.55); z-index: 50;
+        display: none; align-items: flex-end; justify-content: center;
+      }
+      .modal-back.on { display: flex; }
+      .modal {
+        background: var(--surface); color: var(--text); width: min(560px, 100%);
+        max-height: 86dvh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 18px 16px
+        calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (min-width: 640px) {
+        .modal-back { align-items: center; }
+        .modal { border-radius: 22px; }
+      }
+      .modal h2 { margin: 0 0 4px; font-size: 21px; }
+      .modal .sub { color: var(--dim); font-size: 14.5px; line-height: 1.5; margin: 0 0 14px; }
+      .saved-item { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+      .saved-item .name { font-weight: 800; font-size: 16.5px; }
+      .saved-item .meta { color: var(--dim); font-size: 13.5px; margin-top: 2px; }
+      .saved-item .sum { font-size: 15px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+      .saved-item .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .saved-item .row .btn { min-height: 42px; padding: 7px 13px; font-size: 14px; border-radius: 11px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="bar">
+        <nav class="tabs" role="tablist" aria-label="Modos de medição">
+          <button role="tab" id="tab-area" aria-selected="true" data-tool="area">Área</button>
+          <button role="tab" id="tab-distance" aria-selected="false" data-tool="distance">Distância</button>
+          <button role="tab" id="tab-camera" aria-selected="false" data-tool="camera">Câmera</button>
+          <button role="tab" id="tab-ab" aria-selected="false" data-tool="ab">A → B</button>
+        </nav>
+        <button class="saved-btn" id="open-saved" type="button">Salvas</button>
+      </header>
+
+      <!-- ============ MAP (Área / Distância) ============ -->
+      <section id="panel-map">
+        <p class="hint" id="map-hint"></p>
+        <div class="map-wrap" id="map">
+          <div class="tiles" id="tiles"></div>
+          <svg class="overlay-svg" id="map-svg" aria-hidden="true"></svg>
+          <div class="markers" id="markers"></div>
+          <div class="crosshair" aria-hidden="true"><i></i></div>
+          <div class="gps-badge" id="gps-badge">● Gravando pelo GPS…</div>
+          <div class="map-tools">
+            <button type="button" id="zoom-in" aria-label="Aproximar o mapa">+</button>
+            <button type="button" id="zoom-out" aria-label="Afastar o mapa">−</button>
+            <button type="button" id="locate" aria-label="Ir para minha localização" style="font-size:19px">◎</button>
+          </div>
+          <div class="attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
+        </div>
+
+        <div class="metrics" id="map-metrics"></div>
+
+        <div class="controls">
+          <button class="btn primary" id="add-crosshair" type="button">＋ Ponto na mira</button>
+          <button class="btn" id="undo" type="button">↩ Desfazer</button>
+          <button class="btn danger" id="clear" type="button">Limpar</button>
+        </div>
+        <div class="controls">
+          <button class="btn" id="walk" type="button">🚶 Andar com GPS</button>
+          <select class="btn" id="unit" aria-label="Unidade de área">
+            <option value="ha">Área em hectares</option>
+            <option value="m2">Área em m²</option>
+            <option value="alqPaulista">Alqueire paulista</option>
+            <option value="alqMineiro">Alqueire mineiro</option>
+            <option value="km2">Área em km²</option>
+          </select>
+          <button class="btn green" id="save-map" type="button">Salvar medição</button>
+        </div>
+      </section>
+
+      <!-- ============ CÂMERA ============ -->
+      <section id="panel-camera" hidden>
+        <p class="hint">
+          Encoste uma <strong>folha A4</strong> ou um <strong>cartão de banco</strong> no móvel ou na parede,
+          tire a foto de frente e marque as pontas. O aplicativo compara os tamanhos e estima a medida.
+          É uma medida <strong>aproximada</strong> — para corte exato, confira com a trena.
+        </p>
+        <label class="field">
+          <span>O que você colocou na foto como referência?</span>
+          <select id="cam-ref">
+            <option value="29.7">Folha A4 — lado maior (29,7 cm)</option>
+            <option value="21">Folha A4 — lado menor (21 cm)</option>
+            <option value="8.56">Cartão de banco — lado maior (8,6 cm)</option>
+            <option value="5.4">Cartão de banco — lado menor (5,4 cm)</option>
+            <option value="custom">Outro objeto — eu digito o tamanho</option>
+          </select>
+        </label>
+        <label class="field" id="cam-custom-wrap" hidden>
+          <span>Tamanho da referência, em centímetros</span>
+          <input id="cam-custom" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Ex.: 30" />
+        </label>
+        <div class="controls" style="margin:0 0 12px">
+          <button class="btn primary" id="cam-shoot" type="button">📷 Tirar foto</button>
+          <button class="btn" id="cam-gallery" type="button">Escolher da galeria</button>
+        </div>
+        <input type="file" id="cam-input-camera" accept="image/*" capture="environment" hidden />
+        <input type="file" id="cam-input-gallery" accept="image/*" hidden />
+
+        <div class="empty-photo" id="cam-empty">
+          Nenhuma foto ainda.<br />Tire a foto com a referência encostada no que você quer medir, bem de frente.
+        </div>
+        <div id="cam-stage" hidden>
+          <div class="step-box" id="cam-step"></div>
+          <div class="photo-box" id="photo-box">
+            <div class="photo-inner" id="photo-inner">
+              <img id="photo-img" alt="Foto para medir" />
+              <svg id="photo-svg" aria-hidden="true"></svg>
+              <div id="photo-marks"></div>
+            </div>
+          </div>
+          <div class="metrics" id="cam-metrics"></div>
+          <div class="controls">
+            <button class="btn" id="cam-undo" type="button">↩ Desfazer marca</button>
+            <button class="btn" id="cam-zoom-in" type="button" aria-label="Ampliar a foto">＋ Zoom</button>
+            <button class="btn" id="cam-zoom-out" type="button" aria-label="Reduzir a foto">− Zoom</button>
+            <button class="btn danger" id="cam-reset" type="button">Recomeçar marcas</button>
+            <button class="btn green" id="cam-save" type="button">Salvar medida</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ A → B ============ -->
+      <section id="panel-ab" hidden>
+        <p class="hint">
+          Para medir entre dois lugares andando ou de carro: na primeira árvore, toque em
+          <strong>Marcar ponto A</strong>. Vá até a segunda e toque em <strong>Marcar ponto B</strong>.
+          Só toque com o carro parado, ou peça para alguém tocar por você.
+        </p>
+        <button class="big-btn" id="ab-main" type="button"></button>
+        <p class="ab-status" id="ab-status"></p>
+        <div class="metrics" id="ab-metrics"></div>
+        <div class="controls">
+          <button class="btn green" id="ab-save" type="button">Salvar medição</button>
+          <button class="btn danger" id="ab-reset" type="button">Recomeçar</button>
+        </div>
+      </section>
+
+      <footer class="note">
+        Medida Exata — arquivo único, sem servidor. As medições salvas ficam
+        <strong>só neste navegador, neste aparelho</strong> (se limpar os dados do navegador, elas somem).
+        O mapa e o GPS precisam de internet e da permissão de localização.
+      </footer>
+    </div>
+
+    <!-- save modal -->
+    <div class="modal-back" id="save-back">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="save-title">
+        <h2 id="save-title">Salvar medição</h2>
+        <p class="sub" id="save-summary"></p>
+        <label class="field">
+          <span>Nome da medição</span>
+          <input id="save-name" type="text" placeholder="Ex.: Terreno do fundo" />
+        </label>
+        <div class="controls">
+          <button class="btn green" id="save-confirm" type="button" style="flex:1">Salvar neste aparelho</button>
+          <button class="btn" id="save-cancel" type="button">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- saved list modal -->
+    <div class="modal-back" id="saved-back">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="saved-title">
+        <h2 id="saved-title">Medições salvas</h2>
+        <p class="sub">Guardadas só neste navegador, neste aparelho.</p>
+        <div id="saved-list"></div>
+        <div class="controls">
+          <button class="btn" id="saved-close" type="button" style="flex:1">Fechar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+    "use strict";
+    /* ================= helpers ================= */
+    var $ = function (id) { return document.getElementById(id); };
+    var nf = function (min, max) {
+      return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: min, maximumFractionDigits: max });
+    };
+    function fmtDist(m) {
+      if (!isFinite(m)) return "—";
+      if (m < 100) return nf(1, 1).format(m) + " m";
+      if (m < 1000) return nf(0, 0).format(m) + " m";
+      return nf(2, 3).format(m / 1000) + " km";
+    }
+    var AREA_UNITS = {
+      ha: { short: "ha", m2: 10000 }, m2: { short: "m²", m2: 1 },
+      alqPaulista: { short: "alq. paulista", m2: 24200 },
+      alqMineiro: { short: "alq. mineiro", m2: 48400 },
+      km2: { short: "km²", m2: 1000000 }
+    };
+    function fmtArea(m2, unit) {
+      var v = m2 / AREA_UNITS[unit].m2;
+      var d = v >= 100 ? 1 : v >= 1 ? 2 : 4;
+      return nf(d, d).format(v) + " " + AREA_UNITS[unit].short;
+    }
+    function haversine(a, b) {
+      var R = 6371000, p = Math.PI / 180;
+      var dLat = (b.lat - a.lat) * p, dLng = (b.lng - a.lng) * p;
+      var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(a.lat * p) * Math.cos(b.lat * p) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+    }
+    function pathLength(pts, close) {
+      var total = 0, n = pts.length;
+      for (var i = 1; i < n; i++) total += haversine(pts[i - 1], pts[i]);
+      if (close && n > 2) total += haversine(pts[n - 1], pts[0]);
+      return total;
+    }
+    function polygonAreaM2(pts) {
+      if (pts.length < 3) return 0;
+      var R = 6371000, p = Math.PI / 180, total = 0;
+      for (var i = 0; i < pts.length; i++) {
+        var a = pts[i], b = pts[(i + 1) % pts.length];
+        total += (b.lng - a.lng) * p * (2 + Math.sin(a.lat * p) + Math.sin(b.lat * p));
+      }
+      return Math.abs(total * R * R / 2);
+    }
+    var toastTimer = null;
+    function toast(msg) {
+      var t = $("toast"); t.textContent = msg; t.classList.add("on");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.classList.remove("on"); }, 3200);
+    }
+    function gpsError(err) {
+      return err && err.code === 1
+        ? "O GPS não foi autorizado. Permita a localização nas configurações do aparelho e tente de novo."
+        : "Não consegui pegar sua localização agora. Tente de novo ao ar livre, longe de prédios altos.";
+    }
+    function download(name, content, type) {
+      var url = URL.createObjectURL(new Blob([content], { type: type }));
+      var a = document.createElement("a");
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }
+    function copyText(text, okMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast(okMsg); },
+          function () { toast("Não consegui copiar neste aparelho."); });
+      } else toast("Não consegui copiar neste aparelho.");
+    }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    /* ================= saved measurements (localStorage) ================= */
+    var STORE_KEY = "medida-exata-salvas-v1";
+    function loadSaved() {
+      try {
+        var raw = localStorage.getItem(STORE_KEY);
+        var list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+    function storeSaved(list) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); return true; }
+      catch (e) { return false; }
+    }
+
+    /* ================= tabs ================= */
+    var tool = "area"; // area | distance | camera | ab
+    function isMapTool() { return tool === "area" || tool === "distance"; }
+    document.querySelectorAll("nav.tabs button").forEach(function (btn) {
+      btn.addEventListener("click", function () { selectTool(btn.dataset.tool); });
+    });
+    function selectTool(next) {
+      tool = next;
+      document.querySelectorAll("nav.tabs button").forEach(function (b) {
+        b.setAttribute("aria-selected", b.dataset.tool === next ? "true" : "false");
+      });
+      $("panel-map").hidden = !isMapTool();
+      $("panel-camera").hidden = next !== "camera";
+      $("panel-ab").hidden = next !== "ab";
+      if (isMapTool()) { renderMapAll(); }
+    }
+
+    /* ================= map ================= */
+    var MIN_ZOOM = 3, MAX_ZOOM = 19;
+    var center = { lat: -14.235, lng: -51.925 }; // Brasil
+    var zoom = 5;
+    var pointsByMode = { area: [], distance: [] };
+    var historyByMode = { area: [], distance: [] };
+    var myPos = null;
+    var mapEl = $("map");
+
+    function worldSize(z) { return 256 * Math.pow(2, z); }
+    function toWorld(p, z) {
+      var w = worldSize(z);
+      var lat = Math.max(-85.0511, Math.min(85.0511, p.lat)) * Math.PI / 180;
+      return {
+        x: (p.lng + 180) / 360 * w,
+        y: (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * w
+      };
+    }
+    function fromWorld(x, y, z) {
+      var w = worldSize(z);
+      var lng = x / w * 360 - 180;
+      var lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / w))) * 180 / Math.PI;
+      return { lat: Math.max(-85, Math.min(85, lat)), lng: ((lng + 540) % 360) - 180 };
+    }
+    function mapSize() { return { w: mapEl.clientWidth, h: mapEl.clientHeight }; }
+    function project(p) {
+      var s = mapSize(), c = toWorld(center, zoom), w = toWorld(p, zoom);
+      return { x: w.x - c.x + s.w / 2, y: w.y - c.y + s.h / 2 };
+    }
+    function unproject(x, y) {
+      var s = mapSize(), c = toWorld(center, zoom);
+      return fromWorld(c.x + (x - s.w / 2), c.y + (y - s.h / 2), zoom);
+    }
+    function clampZoom(z) { return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z)); }
+
+    function renderTiles() {
+      var s = mapSize(), c = toWorld(center, zoom);
+      var left = c.x - s.w / 2, top = c.y - s.h / 2;
+      var tx0 = Math.floor(left / 256), ty0 = Math.floor(top / 256);
+      var tx1 = Math.floor((left + s.w) / 256), ty1 = Math.floor((top + s.h) / 256);
+      var n = Math.pow(2, zoom), html = "";
+      for (var ty = ty0; ty <= ty1; ty++) {
+        if (ty < 0 || ty >= n) continue;
+        for (var tx = tx0; tx <= tx1; tx++) {
+          var wrapped = ((tx % n) + n) % n;
+          html += '<img alt="" draggable="false" onerror="this.style.opacity=0" src="https://tile.openstreetmap.org/' +
+            zoom + "/" + wrapped + "/" + ty + '.png" style="left:' +
+            (tx * 256 - left) + "px;top:" + (ty * 256 - top) + 'px">';
+        }
+      }
+      $("tiles").innerHTML = html;
+    }
+    function currentPoints() { return pointsByMode[tool === "distance" ? "distance" : "area"]; }
+    function renderOverlay() {
+      var pts = currentPoints(), s = mapSize();
+      var svg = $("map-svg");
+      svg.setAttribute("viewBox", "0 0 " + s.w + " " + s.h);
+      var sp = pts.map(project), out = "";
+      if (sp.length > 1) {
+        var line = sp.map(function (p) { return p.x + "," + p.y; }).join(" ");
+        if (tool === "area" && sp.length > 2) {
+          out += '<polygon points="' + line + '" fill="rgba(234,88,12,.22)" stroke="#ea580c" stroke-width="3" stroke-linejoin="round"/>';
+        } else {
+          out += '<polyline points="' + line + '" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
+        }
+        // segment length labels
+        var segs = sp.length - 1 + (tool === "area" && sp.length > 2 ? 1 : 0);
+        for (var i = 0; i < segs; i++) {
+          var a = pts[i], b = pts[(i + 1) % pts.length];
+          var pa = sp[i], pb = sp[(i + 1) % sp.length];
+          var mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2;
+          var label = fmtDist(haversine(a, b));
+          out += '<g font-family="Archivo,sans-serif" font-size="12" font-weight="700">' +
+            '<rect x="' + (mx - label.length * 3.6 - 5) + '" y="' + (my - 10) + '" width="' +
+            (label.length * 7.2 + 10) + '" height="20" rx="10" fill="rgba(255,255,255,.92)"/>' +
+            '<text x="' + mx + '" y="' + (my + 4) + '" text-anchor="middle" fill="#7c2d12">' + label + "</text></g>";
+        }
+      }
+      svg.innerHTML = out;
+      var mh = "";
+      sp.forEach(function (p, i) {
+        mh += '<div class="marker' + (i === sp.length - 1 ? " last" : "") +
+          '" style="left:' + p.x + "px;top:" + p.y + 'px">' + (i + 1) + "</div>";
+      });
+      if (myPos) {
+        var mp = project(myPos);
+        mh += '<div class="me-dot" style="left:' + mp.x + "px;top:" + mp.y + 'px"></div>';
+      }
+      $("markers").innerHTML = mh;
+    }
+    function renderMapMetrics() {
+      var pts = currentPoints(), box = $("map-metrics");
+      $("map-hint").innerHTML = tool === "area"
+        ? "Toque nos <strong>cantos do terreno</strong> no mapa — ou mire com a cruz no centro e toque em <strong>Ponto na mira</strong>. Arraste o mapa para mover, arraste um ponto para ajustar."
+        : "Toque nos <strong>pontos do caminho</strong> no mapa — ou mire com a cruz no centro e toque em <strong>Ponto na mira</strong>. Arraste o mapa para mover, arraste um ponto para ajustar.";
+      $("unit").style.display = tool === "area" ? "" : "none";
+      if (tool === "area") {
+        var area = polygonAreaM2(pts), per = pathLength(pts, true);
+        var unit = $("unit").value;
+        box.innerHTML =
+          '<div class="metric hero"><div class="label">Área</div><div class="value">' +
+            (pts.length >= 3 ? fmtArea(area, unit) : "—") + '</div><div class="sub">' +
+            (pts.length >= 3 ? fmtArea(area, "ha") + " · " + fmtArea(area, "m2") : "marque pelo menos 3 cantos") + "</div></div>" +
+          '<div class="metric"><div class="label">Perímetro</div><div class="value">' +
+            (pts.length >= 2 ? fmtDist(per) : "—") + '</div><div class="sub">' + pts.length + " ponto(s)</div></div>";
+      } else {
+        var dist = pathLength(pts, false);
+        var last = pts.length >= 2 ? haversine(pts[pts.length - 2], pts[pts.length - 1]) : 0;
+        box.innerHTML =
+          '<div class="metric hero"><div class="label">Distância total</div><div class="value">' +
+            (pts.length >= 2 ? fmtDist(dist) : "—") + '</div><div class="sub">' +
+            (pts.length >= 2 ? "último trecho: " + fmtDist(last) : "marque pelo menos 2 pontos") + "</div></div>" +
+          '<div class="metric"><div class="label">Pontos</div><div class="value">' + pts.length +
+            '</div><div class="sub">toque no mapa para adicionar</div></div>';
+      }
+      $("undo").disabled = pts.length === 0;
+      $("clear").disabled = pts.length === 0;
+      $("save-map").disabled = pts.length < (tool === "area" ? 3 : 2);
+    }
+    function renderMapAll() { renderTiles(); renderOverlay(); renderMapMetrics(); }
+    function pushHistory() {
+      var mode = tool === "distance" ? "distance" : "area";
+      historyByMode[mode].push(currentPoints().slice());
+      if (historyByMode[mode].length > 60) historyByMode[mode].shift();
+    }
+    function addPoint(p) {
+      pushHistory();
+      currentPoints().push({ lat: p.lat, lng: p.lng });
+      renderOverlay(); renderMapMetrics();
+    }
+    $("add-crosshair").addEventListener("click", function () {
+      addPoint(center);
+      toast("Ponto " + currentPoints().length + " marcado na mira.");
+    });
+    $("undo").addEventListener("click", function () {
+      var mode = tool === "distance" ? "distance" : "area";
+      var prev = historyByMode[mode].pop();
+      if (prev) pointsByMode[mode] = prev;
+      else currentPoints().pop();
+      renderOverlay(); renderMapMetrics();
+    });
+    $("clear").addEventListener("click", function () {
+      if (!currentPoints().length) return;
+      pushHistory();
+      pointsByMode[tool === "distance" ? "distance" : "area"] = [];
+      renderOverlay(); renderMapMetrics();
+      toast("Pontos apagados. Dá para desfazer.");
+    });
+    $("unit").addEventListener("change", renderMapMetrics);
+    function zoomBy(delta, cx, cy) {
+      var s = mapSize();
+      cx = cx == null ? s.w / 2 : cx; cy = cy == null ? s.h / 2 : cy;
+      var before = unproject(cx, cy);
+      zoom = clampZoom(zoom + delta);
+      var w = toWorld(before, zoom);
+      center = fromWorld(w.x - (cx - s.w / 2), w.y - (cy - s.h / 2), zoom);
+      renderTiles(); renderOverlay();
+    }
+    $("zoom-in").addEventListener("click", function () { zoomBy(1); });
+    $("zoom-out").addEventListener("click", function () { zoomBy(-1); });
+    mapEl.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var r = mapEl.getBoundingClientRect();
+      zoomBy(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+
+    /* map pointer: tap = add point, drag = pan, drag marker = move it, pinch = zoom */
+    var pointers = new Map(), dragState = null, pinchState = null;
+    function localXY(e) {
+      var r = mapEl.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    mapEl.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".map-tools") || e.target.closest(".attrib")) return;
+      mapEl.setPointerCapture(e.pointerId);
+      var p = localXY(e);
+      pointers.set(e.pointerId, p);
+      if (pointers.size === 2) {
+        var arr = Array.from(pointers.values());
+        pinchState = {
+          d: Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y),
+          zoom: zoom, center: { lat: center.lat, lng: center.lng },
+          mid: { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 }
+        };
+        dragState = null;
+        return;
+      }
+      var pts = currentPoints(), hit = -1;
+      for (var i = pts.length - 1; i >= 0; i--) {
+        var sp = project(pts[i]);
+        if (Math.hypot(sp.x - p.x, sp.y - p.y) <= 26) { hit = i; break; }
+      }
+      dragState = {
+        start: p, last: p, t: Date.now(), moved: false, marker: hit,
+        centerStart: { lat: center.lat, lng: center.lng }, historyPushed: false
+      };
+    });
+    mapEl.addEventListener("pointermove", function (e) {
+      if (!pointers.has(e.pointerId)) return;
+      var p = localXY(e);
+      pointers.set(e.pointerId, p);
+      if (pinchState && pointers.size === 2) {
+        var arr = Array.from(pointers.values());
+        var d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+        var target = clampZoom(Math.round(pinchState.zoom + Math.log2(d / pinchState.d)));
+        if (target !== zoom) {
+          var keepCenter = center;
+          center = pinchState.center; zoom = pinchState.zoom;
+          var anchor = unproject(pinchState.mid.x, pinchState.mid.y);
+          zoom = target;
+          var w = toWorld(anchor, zoom), s = mapSize();
+          center = fromWorld(w.x - (pinchState.mid.x - s.w / 2), w.y - (pinchState.mid.y - s.h / 2), zoom);
+          if (!isFinite(center.lat)) center = keepCenter;
+          renderTiles(); renderOverlay();
+        }
+        return;
+      }
+      if (!dragState) return;
+      var dx = p.x - dragState.start.x, dy = p.y - dragState.start.y;
+      if (Math.hypot(dx, dy) > 7) dragState.moved = true;
+      if (!dragState.moved) return;
+      if (dragState.marker >= 0) {
+        if (!dragState.historyPushed) { pushHistory(); dragState.historyPushed = true; }
+        currentPoints()[dragState.marker] = unproject(p.x, p.y);
+        renderOverlay(); renderMapMetrics();
+      } else {
+        var c = toWorld(dragState.centerStart, zoom);
+        center = fromWorld(c.x - dx, c.y - dy, zoom);
+        renderTiles(); renderOverlay();
+      }
+      dragState.last = p;
+    });
+    function endPointer(e) {
+      var wasPinch = !!pinchState;
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchState = null;
+      if (!dragState) return;
+      var ds = dragState; dragState = null;
+      if (wasPinch || ds.moved || Date.now() - ds.t > 600) return;
+      if (ds.marker >= 0) return; // tapped an existing point: nothing to do
+      addPoint(unproject(ds.start.x, ds.start.y));
+    }
+    mapEl.addEventListener("pointerup", endPointer);
+    mapEl.addEventListener("pointercancel", function (e) {
+      pointers.delete(e.pointerId); dragState = null; pinchState = null;
+    });
+
+    /* locate + walk-with-GPS */
+    $("locate").addEventListener("click", function () {
+      if (!navigator.geolocation) { toast("Este aparelho não tem GPS disponível aqui."); return; }
+      toast("Buscando sua localização…");
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        center = { lat: myPos.lat, lng: myPos.lng };
+        zoom = Math.max(zoom, 17);
+        renderTiles(); renderOverlay();
+        toast("Você está aqui (precisão de ±" + Math.round(pos.coords.accuracy) + " m).");
+      }, function (err) { toast(gpsError(err)); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+    });
+    var walkWatch = null;
+    $("walk").addEventListener("click", function () {
+      if (walkWatch !== null) { stopWalk(); return; }
+      if (!navigator.geolocation) { toast("Este aparelho não tem GPS disponível aqui."); return; }
+      pushHistory();
+      walkWatch = navigator.geolocation.watchPosition(function (pos) {
+        var p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        myPos = p; center = { lat: p.lat, lng: p.lng };
+        if (zoom < 17) zoom = 17;
+        var pts = currentPoints();
+        if (!pts.length || haversine(pts[pts.length - 1], p) >= 3) pts.push(p);
+        renderTiles(); renderOverlay(); renderMapMetrics();
+      }, function (err) { toast(gpsError(err)); stopWalk(); },
+      { enableHighAccuracy: true, maximumAge: 1000 });
+      $("walk").textContent = "⏹ Parar GPS";
+      $("walk").classList.add("recording");
+      $("gps-badge").classList.add("on");
+      toast(tool === "area"
+        ? "Ande pelo contorno do terreno. Toque em Parar GPS no fim."
+        : "Ande pelo caminho. Toque em Parar GPS no fim.");
+    });
+    function stopWalk() {
+      if (walkWatch !== null) navigator.geolocation.clearWatch(walkWatch);
+      walkWatch = null;
+      $("walk").textContent = "🚶 Andar com GPS";
+      $("walk").classList.remove("recording");
+      $("gps-badge").classList.remove("on");
+    }
+    function fitToPoints(pts) {
+      if (!pts.length) return;
+      if (pts.length === 1) { center = { lat: pts[0].lat, lng: pts[0].lng }; zoom = 17; return; }
+      var s = mapSize();
+      for (var z = MAX_ZOOM; z >= MIN_ZOOM; z--) {
+        var ws = pts.map(function (p) { return toWorld(p, z); });
+        var xs = ws.map(function (w) { return w.x; }), ys = ws.map(function (w) { return w.y; });
+        if (Math.max.apply(null, xs) - Math.min.apply(null, xs) < s.w * 0.8 &&
+            Math.max.apply(null, ys) - Math.min.apply(null, ys) < s.h * 0.8) { zoom = z; break; }
+        zoom = z;
+      }
+      var ws2 = pts.map(function (p) { return toWorld(p, zoom); });
+      var cx = (Math.max.apply(null, ws2.map(function (w) { return w.x; })) +
+                Math.min.apply(null, ws2.map(function (w) { return w.x; }))) / 2;
+      var cy = (Math.max.apply(null, ws2.map(function (w) { return w.y; })) +
+                Math.min.apply(null, ws2.map(function (w) { return w.y; }))) / 2;
+      center = fromWorld(cx, cy, zoom);
+    }
+    var resizeTimer = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { if (isMapTool()) renderMapAll(); }, 150);
+    });
+    /* ================= camera ================= */
+    var camMarks = []; // {x,y} 0..1; 0,1 = reference; 2,3 = object
+    var camAspect = 4 / 3, camZoom = 1, camPan = { x: 0, y: 0 }, camPhotoUrl = null;
+    var CAM_STEPS = [
+      "Toque numa ponta da referência (a folha ou o cartão).",
+      "Agora toque na outra ponta da referência.",
+      "Pronto. Agora toque numa ponta do que você quer medir (o móvel, a parede…).",
+      "Toque na outra ponta do que você quer medir.",
+      "Medida pronta. Arraste qualquer marca para ajustar."
+    ];
+    function refCm() {
+      var v = $("cam-ref").value;
+      if (v === "custom") {
+        var n = parseFloat(String($("cam-custom").value).replace(",", "."));
+        return isFinite(n) && n > 0 ? n : null;
+      }
+      return parseFloat(v);
+    }
+    function refLabel() {
+      var sel = $("cam-ref");
+      return sel.options[sel.selectedIndex].textContent.toLowerCase();
+    }
+    $("cam-ref").addEventListener("change", function () {
+      $("cam-custom-wrap").hidden = $("cam-ref").value !== "custom";
+      renderCam();
+    });
+    $("cam-custom").addEventListener("input", renderCam);
+    $("cam-shoot").addEventListener("click", function () { $("cam-input-camera").click(); });
+    $("cam-gallery").addEventListener("click", function () { $("cam-input-gallery").click(); });
+    function onPhotoFile(input) {
+      var file = input.files && input.files[0];
+      input.value = "";
+      if (!file) return;
+      if (camPhotoUrl) URL.revokeObjectURL(camPhotoUrl);
+      camPhotoUrl = URL.createObjectURL(file);
+      var img = $("photo-img");
+      img.onload = function () {
+        camAspect = img.naturalWidth / img.naturalHeight;
+        var box = $("photo-box");
+        box.style.aspectRatio = String(camAspect);
+        box.style.maxHeight = "62dvh";
+        if (camAspect < 1) { box.style.margin = "0 auto"; box.style.width = "min(100%, calc(62dvh * " + camAspect + "))"; }
+        else { box.style.margin = ""; box.style.width = ""; }
+        camMarks = []; camZoom = 1; camPan = { x: 0, y: 0 };
+        $("cam-empty").hidden = true;
+        $("cam-stage").hidden = false;
+        box.classList.add("on");
+        renderCam();
+        toast("Foto pronta. Siga o passo a passo acima da foto.");
+      };
+      img.src = camPhotoUrl;
+    }
+    $("cam-input-camera").addEventListener("change", function () { onPhotoFile(this); });
+    $("cam-input-gallery").addEventListener("change", function () { onPhotoFile(this); });
+
+    function markDist(a, b) {
+      var dx = (b.x - a.x) * camAspect, dy = b.y - a.y;
+      return Math.hypot(dx, dy);
+    }
+    function camResultCm() {
+      if (camMarks.length < 4) return null;
+      var rc = refCm(); if (!rc) return null;
+      var refPx = markDist(camMarks[0], camMarks[1]);
+      var objPx = markDist(camMarks[2], camMarks[3]);
+      if (refPx < 0.005) return null;
+      return objPx / refPx * rc;
+    }
+    function fmtCm(cm) {
+      if (cm >= 100) return nf(2, 2).format(cm / 100) + " m";
+      return nf(1, 1).format(cm) + " cm";
+    }
+    function applyCamTransform() {
+      $("photo-inner").style.transform =
+        "translate(" + camPan.x + "px," + camPan.y + "px) scale(" + camZoom + ")";
+    }
+    function renderCam() {
+      applyCamTransform();
+      var step = Math.min(camMarks.length, 4);
+      $("cam-step").innerHTML = '<span class="step-n">Passo ' + (step + 1) + " de 5:</span> " + CAM_STEPS[step];
+      var box = $("photo-box"), w = box.clientWidth || 300, h = box.clientHeight || 225;
+      var svg = $("photo-svg");
+      svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+      svg.setAttribute("preserveAspectRatio", "none");
+      var out = "";
+      function line(a, b, color) {
+        return '<line x1="' + a.x * w + '" y1="' + a.y * h + '" x2="' + b.x * w + '" y2="' + b.y * h +
+          '" stroke="' + color + '" stroke-width="3" stroke-linecap="round"/>';
+      }
+      if (camMarks.length >= 2) out += line(camMarks[0], camMarks[1], "#2563eb");
+      if (camMarks.length >= 4) out += line(camMarks[2], camMarks[3], "#ea580c");
+      svg.innerHTML = out;
+      $("photo-marks").innerHTML = camMarks.map(function (m, i) {
+        return '<div class="cam-mark ' + (i < 2 ? "ref" : "obj") + '" style="left:' +
+          (m.x * 100) + "%;top:" + (m.y * 100) + '%">' + (i + 1) + "</div>";
+      }).join("");
+      var cm = camResultCm();
+      $("cam-metrics").innerHTML =
+        '<div class="metric hero"><div class="label">Medida estimada</div><div class="value">' +
+          (cm ? fmtCm(cm) : "—") + '</div><div class="sub">' +
+          (cm ? "referência: " + esc(refLabel())
+              : camMarks.length < 4 ? "marque as 4 pontas na foto" : "digite o tamanho da referência") +
+          "</div></div>" +
+        (cm ? '<div class="metric"><div class="label">Em centímetros</div><div class="value">' +
+          nf(1, 1).format(cm) + ' cm</div><div class="sub">medida aproximada</div></div>' : "");
+      $("cam-undo").disabled = camMarks.length === 0;
+      $("cam-save").disabled = !cm;
+    }
+    var camDrag = null;
+    var photoBox = $("photo-box");
+    function photoXY(e) {
+      var r = $("photo-inner").getBoundingClientRect();
+      return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, px: e.clientX, py: e.clientY };
+    }
+    photoBox.addEventListener("pointerdown", function (e) {
+      photoBox.setPointerCapture(e.pointerId);
+      var p = photoXY(e), hit = -1, best = 0.09;
+      camMarks.forEach(function (m, i) {
+        var d = Math.hypot((m.x - p.x) * camAspect, m.y - p.y);
+        if (d < best) { best = d; hit = i; }
+      });
+      camDrag = { mark: hit, startPx: p.px, startPy: p.py, panStart: { x: camPan.x, y: camPan.y }, moved: false, p: p };
+    });
+    photoBox.addEventListener("pointermove", function (e) {
+      if (!camDrag) return;
+      var p = photoXY(e);
+      if (Math.hypot(p.px - camDrag.startPx, p.py - camDrag.startPy) > 7) camDrag.moved = true;
+      if (!camDrag.moved) return;
+      if (camDrag.mark >= 0) {
+        camMarks[camDrag.mark] = {
+          x: Math.max(0, Math.min(1, p.x)), y: Math.max(0, Math.min(1, p.y))
+        };
+        renderCam();
+      } else if (camZoom > 1) {
+        camPan = {
+          x: camDrag.panStart.x + (p.px - camDrag.startPx),
+          y: camDrag.panStart.y + (p.py - camDrag.startPy)
+        };
+        applyCamTransform();
+      }
+    });
+    photoBox.addEventListener("pointerup", function () {
+      if (!camDrag) return;
+      var d = camDrag; camDrag = null;
+      if (d.moved || d.mark >= 0) return;
+      if (camMarks.length >= 4) { toast("As 4 marcas já estão na foto. Arraste para ajustar."); return; }
+      camMarks.push({
+        x: Math.max(0, Math.min(1, d.p.x)), y: Math.max(0, Math.min(1, d.p.y))
+      });
+      renderCam();
+    });
+    photoBox.addEventListener("pointercancel", function () { camDrag = null; });
+    $("cam-undo").addEventListener("click", function () { camMarks.pop(); renderCam(); });
+    $("cam-reset").addEventListener("click", function () {
+      camMarks = []; camZoom = 1; camPan = { x: 0, y: 0 }; renderCam();
+    });
+    $("cam-zoom-in").addEventListener("click", function () {
+      camZoom = Math.min(4, camZoom * 1.4); applyCamTransform();
+      if (camZoom > 1) toast("Arraste a foto para mover. Toque para marcar.");
+    });
+    $("cam-zoom-out").addEventListener("click", function () {
+      camZoom = Math.max(1, camZoom / 1.4);
+      if (camZoom === 1) camPan = { x: 0, y: 0 };
+      applyCamTransform();
+    });
+
+    /* ================= A → B ================= */
+    var ab = { state: "idle", a: null, b: null, path: [], traveled: 0, watch: null,
+               lastFix: null, accuracy: null, startedAt: null, timer: null, pending: null };
+    function fmtElapsed(ms) {
+      var s = Math.max(0, Math.floor(ms / 1000));
+      var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+      var mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+      return (h > 0 ? h + ":" : "") + mm + ":" + String(ss).padStart(2, "0");
+    }
+    function renderAb() {
+      var btn = $("ab-main"), status = $("ab-status");
+      if (ab.state === "idle") {
+        btn.className = "big-btn";
+        btn.innerHTML = "📍 Marcar ponto A<small>toque quando estiver na primeira árvore</small>";
+        status.innerHTML = "Nenhuma medição começada.";
+      } else if (ab.state === "waitingA") {
+        btn.className = "big-btn";
+        btn.innerHTML = "Buscando o GPS…<small>o ponto A é marcado sozinho quando achar o sinal</small>";
+        status.innerHTML = "Fique ao ar livre um instante, longe de prédios altos.";
+      } else if (ab.state === "tracking") {
+        btn.className = "big-btn green";
+        btn.innerHTML = "🏁 Marcar ponto B<small>toque quando chegar na segunda árvore</small>";
+        status.innerHTML = "<strong>Ponto A marcado.</strong> Pode ir — a distância aparece ao vivo aqui embaixo.";
+      } else {
+        btn.className = "big-btn";
+        btn.innerHTML = "📍 Nova medição<small>começar de novo, do ponto A</small>";
+        status.innerHTML = "<strong>Pronto!</strong> Salve a medição ou comece outra.";
+      }
+      var straight = null;
+      if (ab.a && ab.state === "done" && ab.b) straight = haversine(ab.a, ab.b);
+      else if (ab.a && ab.lastFix) straight = haversine(ab.a, ab.lastFix);
+      var elapsed = ab.startedAt ? (ab.state === "done" && ab.endedAt ? ab.endedAt : Date.now()) - ab.startedAt : 0;
+      $("ab-metrics").innerHTML =
+        '<div class="metric hero"><div class="label">Distância em linha reta</div><div class="value">' +
+          (straight != null ? fmtDist(straight) : "—") + '</div><div class="sub">' +
+          (ab.state === "tracking" ? "ao vivo, do ponto A até você" :
+           ab.state === "done" ? "do ponto A ao ponto B" : "marque o ponto A para começar") + "</div></div>" +
+        '<div class="metric"><div class="label">Caminho percorrido</div><div class="value">' +
+          (ab.a ? fmtDist(ab.traveled) : "—") + '</div><div class="sub">tempo: ' +
+          (ab.startedAt ? fmtElapsed(elapsed) : "—") + "</div></div>" +
+        '<div class="metric"><div class="label">Precisão do GPS</div><div class="value">' +
+          (ab.accuracy != null ? "±" + Math.round(ab.accuracy) + " m" : "—") +
+          '</div><div class="sub">' + (ab.a ? "A: " + ab.a.lat.toFixed(5) + ", " + ab.a.lng.toFixed(5) : "sem sinal ainda") +
+          (ab.b ? "<br>B: " + ab.b.lat.toFixed(5) + ", " + ab.b.lng.toFixed(5) : "") + "</div></div>";
+      $("ab-save").disabled = ab.state !== "done";
+      $("ab-reset").disabled = ab.state === "idle";
+    }
+    function abOnFix(pos) {
+      var p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      ab.lastFix = p; ab.accuracy = pos.coords.accuracy;
+      if (ab.state === "waitingA") {
+        ab.a = p; ab.path = [p]; ab.traveled = 0;
+        ab.startedAt = Date.now(); ab.state = "tracking";
+        toast("Ponto A marcado! Pode ir até o ponto B.");
+      } else if (ab.state === "tracking") {
+        var last = ab.path[ab.path.length - 1];
+        var d = last ? haversine(last, p) : 0;
+        if (d >= 2) { ab.path.push(p); ab.traveled += d; }
+      }
+      renderAb();
+    }
+    function abStartWatch() {
+      ab.watch = navigator.geolocation.watchPosition(abOnFix, function (err) {
+        toast(gpsError(err));
+        if (ab.state === "waitingA") { abStopWatch(); ab.state = "idle"; renderAb(); }
+      }, { enableHighAccuracy: true, maximumAge: 1000 });
+      ab.timer = setInterval(function () { if (ab.state === "tracking") renderAb(); }, 1000);
+    }
+    function abStopWatch() {
+      if (ab.watch !== null) navigator.geolocation.clearWatch(ab.watch);
+      ab.watch = null;
+      if (ab.timer) clearInterval(ab.timer);
+      ab.timer = null;
+    }
+    $("ab-main").addEventListener("click", function () {
+      if (!navigator.geolocation) { toast("Este aparelho não tem GPS disponível aqui."); return; }
+      if (ab.state === "idle" || ab.state === "done") {
+        ab = { state: "waitingA", a: null, b: null, path: [], traveled: 0, watch: null,
+               lastFix: null, accuracy: null, startedAt: null, endedAt: null, timer: null, pending: null };
+        renderAb(); abStartWatch();
+      } else if (ab.state === "tracking") {
+        if (!ab.lastFix) { toast("Ainda sem sinal de GPS. Espere um instante."); return; }
+        ab.b = { lat: ab.lastFix.lat, lng: ab.lastFix.lng };
+        var last = ab.path[ab.path.length - 1];
+        if (last && haversine(last, ab.b) >= 1) { ab.path.push(ab.b); ab.traveled += haversine(last, ab.b); }
+        ab.endedAt = Date.now(); ab.state = "done";
+        abStopWatch(); renderAb();
+        toast("Ponto B marcado: " + fmtDist(haversine(ab.a, ab.b)) + " em linha reta.");
+      }
+    });
+    $("ab-reset").addEventListener("click", function () {
+      abStopWatch();
+      ab = { state: "idle", a: null, b: null, path: [], traveled: 0, watch: null,
+             lastFix: null, accuracy: null, startedAt: null, endedAt: null, timer: null, pending: null };
+      renderAb();
+    });
+
+    /* ================= save / saved list ================= */
+    var pendingSave = null;
+    function openSave(entry, suggestedName, summary) {
+      pendingSave = entry;
+      $("save-summary").textContent = summary;
+      $("save-name").value = suggestedName;
+      $("save-back").classList.add("on");
+      setTimeout(function () { $("save-name").focus(); }, 60);
+    }
+    function closeSave() { $("save-back").classList.remove("on"); pendingSave = null; }
+    $("save-cancel").addEventListener("click", closeSave);
+    $("save-back").addEventListener("click", function (e) { if (e.target === this) closeSave(); });
+    $("save-confirm").addEventListener("click", function () {
+      if (!pendingSave) return;
+      var name = $("save-name").value.trim() || "Medição sem nome";
+      var list = loadSaved();
+      pendingSave.id = Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      pendingSave.name = name;
+      pendingSave.createdAt = new Date().toISOString();
+      list.unshift(pendingSave);
+      if (storeSaved(list)) toast("“" + name + "” salva neste aparelho.");
+      else toast("Não consegui salvar neste navegador.");
+      closeSave();
+    });
+    $("save-map").addEventListener("click", function () {
+      var pts = currentPoints().map(function (p) { return { lat: p.lat, lng: p.lng }; });
+      var summary = tool === "area"
+        ? "Área de " + fmtArea(polygonAreaM2(pts), "ha") + " (" + fmtArea(polygonAreaM2(pts), "m2") +
+          "), perímetro de " + fmtDist(pathLength(pts, true)) + ", " + pts.length + " pontos."
+        : "Distância de " + fmtDist(pathLength(pts, false)) + ", " + pts.length + " pontos.";
+      openSave({ kind: tool, points: pts, summary: summary },
+        tool === "area" ? "Terreno " + new Date().toLocaleDateString("pt-BR")
+                        : "Distância " + new Date().toLocaleDateString("pt-BR"), summary);
+    });
+    $("cam-save").addEventListener("click", function () {
+      var cm = camResultCm(); if (!cm) return;
+      var summary = "Medida estimada pela câmera: " + fmtCm(cm) + " (" + nf(1, 1).format(cm) +
+        " cm), referência: " + refLabel() + ".";
+      openSave({ kind: "camera", points: [], summary: summary },
+        "Medida da câmera " + new Date().toLocaleDateString("pt-BR"), summary);
+    });
+    $("ab-save").addEventListener("click", function () {
+      if (ab.state !== "done") return;
+      var pts = ab.path.map(function (p) { return { lat: p.lat, lng: p.lng }; });
+      var summary = "De A até B: " + fmtDist(haversine(ab.a, ab.b)) + " em linha reta, " +
+        fmtDist(ab.traveled) + " pelo caminho, em " + fmtElapsed(ab.endedAt - ab.startedAt) + ".";
+      openSave({ kind: "ab", points: pts, summary: summary },
+        "A → B " + new Date().toLocaleDateString("pt-BR"), summary);
+    });
+
+    var KIND_LABEL = { area: "Área no mapa", distance: "Distância no mapa", camera: "Câmera", ab: "GPS A → B" };
+    function renderSaved() {
+      var list = loadSaved(), box = $("saved-list");
+      if (!list.length) {
+        box.innerHTML = '<p class="sub">Nenhuma medição salva ainda. Meça alguma coisa e toque em “Salvar medição”.</p>';
+        return;
+      }
+      box.innerHTML = list.map(function (m) {
+        var date = new Date(m.createdAt).toLocaleDateString("pt-BR");
+        var geo = m.points && m.points.length >= 2;
+        return '<div class="saved-item" data-id="' + esc(m.id) + '">' +
+          '<div class="name">' + esc(m.name) + "</div>" +
+          '<div class="meta">' + (KIND_LABEL[m.kind] || "Medição") + " · " + date + "</div>" +
+          '<div class="sum">' + esc(m.summary || "") + "</div>" +
+          '<div class="row">' +
+            (geo ? '<button class="btn green" data-act="open" type="button">Abrir no mapa</button>' : "") +
+            '<button class="btn" data-act="copy" type="button">Copiar resumo</button>' +
+            (geo ? '<button class="btn" data-act="kml" type="button">KML</button>' +
+                   '<button class="btn" data-act="geojson" type="button">GeoJSON</button>' : "") +
+            '<button class="btn danger" data-act="delete" type="button">Apagar</button>' +
+          "</div></div>";
+      }).join("");
+      box.querySelectorAll(".saved-item").forEach(function (item) {
+        var entry = list.filter(function (m) { return m.id === item.dataset.id; })[0];
+        item.querySelectorAll("button[data-act]").forEach(function (btn) {
+          btn.addEventListener("click", function () { savedAction(entry, btn.dataset.act); });
+        });
+      });
+    }
+    function savedAction(m, act) {
+      if (!m) return;
+      if (act === "delete") {
+        storeSaved(loadSaved().filter(function (x) { return x.id !== m.id; }));
+        renderSaved(); toast("Medição apagada.");
+      } else if (act === "copy") {
+        var lines = [m.name + " — Medida Exata", m.summary || ""];
+        if (m.points && m.points.length && m.points.length <= 20) {
+          m.points.forEach(function (p, i) {
+            lines.push((i + 1) + ". " + p.lat.toFixed(6) + ", " + p.lng.toFixed(6));
+          });
+        }
+        copyText(lines.join("\n"), "Resumo copiado.");
+      } else if (act === "open") {
+        var mode = m.kind === "area" ? "area" : "distance";
+        pointsByMode[mode] = m.points.map(function (p) { return { lat: p.lat, lng: p.lng }; });
+        historyByMode[mode] = [];
+        $("saved-back").classList.remove("on");
+        selectTool(mode);
+        fitToPoints(pointsByMode[mode]);
+        renderMapAll();
+        toast("“" + m.name + "” aberta no mapa.");
+      } else if (act === "kml") {
+        var coords = m.points.map(function (p) { return p.lng + "," + p.lat + ",0"; }).join(" ");
+        var geom = m.kind === "area"
+          ? "<Polygon><outerBoundaryIs><LinearRing><coordinates>" + coords + " " +
+            m.points[0].lng + "," + m.points[0].lat + ",0</coordinates></LinearRing></outerBoundaryIs></Polygon>"
+          : "<LineString><coordinates>" + coords + "</coordinates></LineString>";
+        download(m.name.replace(/[^\wÀ-ÿ -]/g, "") + ".kml",
+          '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>' +
+          esc(m.name) + "</name><description>" + esc(m.summary || "") + "</description>" + geom +
+          "</Placemark></Document></kml>", "application/vnd.google-earth.kml+xml");
+      } else if (act === "geojson") {
+        var ring = m.points.map(function (p) { return [p.lng, p.lat]; });
+        var geometry = m.kind === "area"
+          ? { type: "Polygon", coordinates: [ring.concat([ring[0]])] }
+          : { type: "LineString", coordinates: ring };
+        download(m.name.replace(/[^\wÀ-ÿ -]/g, "") + ".geojson",
+          JSON.stringify({ type: "Feature", properties: { name: m.name, summary: m.summary }, geometry: geometry }, null, 2),
+          "application/geo+json");
+      }
+    }
+    $("open-saved").addEventListener("click", function () {
+      renderSaved();
+      $("saved-back").classList.add("on");
+    });
+    $("saved-close").addEventListener("click", function () { $("saved-back").classList.remove("on"); });
+    $("saved-back").addEventListener("click", function (e) { if (e.target === this) this.classList.remove("on"); });
+
+    /* ================= init ================= */
+    renderMapAll();
+    renderAb();
+    // Try to open the map near the user (only if permission was already granted).
+    if (navigator.permissions && navigator.geolocation) {
+      navigator.permissions.query({ name: "geolocation" }).then(function (st) {
+        if (st.state === "granted") $("locate").click();
+      }).catch(function () {});
+    }
+</script>
+  </body>
+</html>
